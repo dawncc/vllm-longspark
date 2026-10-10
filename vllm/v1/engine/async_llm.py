@@ -581,6 +581,12 @@ class AsyncLLM(EngineClient):
         session_id: str | None = None,
         kv_hints: KvHintsEnvelope | None = None,
     ) -> RequestOutputCollector:
+        spec_config = self.vllm_config.speculative_config
+        if spec_config is not None and spec_config.method == "longspark":
+            raise VLLMValidationError(
+                "LongSpark does not support input streaming. "
+                "Output streaming is supported."
+            )
         self._validate_streaming_input_sampling_params(sampling_params)
 
         inputs = dict(

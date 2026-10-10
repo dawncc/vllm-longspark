@@ -92,6 +92,7 @@ _CONFIG_REGISTRY: dict[str, type[PreTrainedConfig]] = LazyConfigDict(
     deepseek_v32="DeepseekV3Config",
     deepseek_v4="DeepseekV4Config",
     dots3_note="Dots3NoteConfig",
+    draftfreekv="LongSparkConfig",
     k3_dspark="K3DSparkConfig",
     funaudiochat="FunAudioChatConfig",
     hy_v4="HYV4Config",

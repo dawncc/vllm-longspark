@@ -38,6 +38,9 @@ class _HfExamplesInfo:
     The method to use for speculative decoding.
     """
 
+    num_speculative_tokens: int = 1
+    """The draft block size to use for speculative model initialization."""
+
     min_transformers_version: str | None = None
     """
     The minimum version of HF Transformers that is required to run this model.
@@ -1429,6 +1432,31 @@ _MULTIMODAL_EXAMPLE_MODELS = {
 
 
 _SPECULATIVE_DECODING_EXAMPLE_MODELS = {
+    # [LongSpark]
+    "DraftFreeKVModel": _HfExamplesInfo(
+        "Qwen/Qwen3-4B",
+        speculative_model="Hehy/LongSpark-Qwen3-4B",
+        speculative_method="longspark",
+        num_speculative_tokens=7,
+        dtype="bfloat16",
+        enable_prefix_caching=False,
+        use_original_num_layers=True,
+        max_model_len=4096,
+        max_num_seqs=4,
+        max_num_batched_tokens=512,
+    ),
+    "LongSparkDraftModel": _HfExamplesInfo(
+        "Qwen/Qwen3-4B",
+        speculative_model="Hehy/LongSpark-Qwen3-4B",
+        speculative_method="longspark",
+        num_speculative_tokens=7,
+        dtype="bfloat16",
+        enable_prefix_caching=False,
+        use_original_num_layers=True,
+        max_model_len=4096,
+        max_num_seqs=4,
+        max_num_batched_tokens=512,
+    ),
     # [Medusa]
     "MedusaModel": _HfExamplesInfo(
         "JackFram/llama-68m", speculative_model="abhigoyal/vllm-medusa-llama-68m-random"

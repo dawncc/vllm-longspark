@@ -3,11 +3,13 @@
 
 import asyncio
 from collections.abc import AsyncGenerator
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from vllm.engine.protocol import StreamingInput
+from vllm.exceptions import VLLMValidationError
 from vllm.outputs import STREAM_FINISHED, RequestOutput
 from vllm.sampling_params import RequestOutputKind, SamplingParams
 from vllm.v1.engine.async_llm import AsyncLLM
@@ -173,8 +175,12 @@ async def test_generate_with_async_generator():
 
 
 @pytest.mark.asyncio
-async def test_empty_input_stream_finishes_without_engine_request():
+@pytest.mark.parametrize("method", [None, "ngram", "longspark"])
+async def test_empty_input_stream_finishes_without_engine_request(method):
     llm = AsyncLLM.__new__(AsyncLLM)
+    llm.vllm_config = SimpleNamespace(
+        speculative_config=SimpleNamespace(method=method) if method else None
+    )
     llm._validate_streaming_input_sampling_params = MagicMock()
     llm.get_supported_tasks = AsyncMock(return_value=("generate",))
     llm._run_output_handler = MagicMock()
@@ -188,6 +194,15 @@ async def test_empty_input_stream_finishes_without_engine_request():
     async def empty_stream():
         return
         yield  # pragma: no cover
+
+    if method == "longspark":
+        with pytest.raises(VLLMValidationError, match="LongSpark.*input streaming"):
+            await llm._add_streaming_input_request(
+                "request", empty_stream(), SamplingParams(temperature=0, max_tokens=4)
+            )
+        llm._run_output_handler.assert_not_called()
+        llm._add_request.assert_not_awaited()
+        return
 
     queue = await llm._add_streaming_input_request(
         "request", empty_stream(), SamplingParams(max_tokens=4)

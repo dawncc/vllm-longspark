@@ -358,6 +358,10 @@ print(output)
 
 See [this page](generative_models.md) for more information on how to use generative models.
 
+For the `LongSparkDraftModel` speculative drafter (including original
+`DraftFreeKVModel` checkpoints) with a Qwen3 target, see the
+[LongSpark guide](../features/speculative_decoding/longspark.md).
+
 #### Text Generation
 
 These models primarily accept the [`LLM.generate`](./generative_models.md#llmgenerate) API. Chat/Instruct models additionally support the [`LLM.chat`](./generative_models.md#llmchat) API.

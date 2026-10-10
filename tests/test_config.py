@@ -917,19 +917,42 @@ def test_dsa_models_select_matching_mtp(model_type, expected_architecture):
     assert hf_config.architectures == [expected_architecture]
 
 
-@pytest.mark.parametrize("method", ["extract_hidden_states", "ngram", "ngram_gpu"])
+@pytest.mark.parametrize(
+    "method", ["extract_hidden_states", "ngram", "ngram_gpu", "dspark", "longspark"]
+)
 def test_v2_model_runner_supports_speculative_method(method):
     config = VllmConfig()
     config.speculative_config = cast(
         SpeculativeConfig,
         SimpleNamespace(
             method=method,
-            parallel_drafting=False,
+            parallel_drafting=method in ("dspark", "longspark"),
             enable_adaptive_verification=False,
         ),
     )
 
     assert config._get_v2_model_runner_unsupported_features() == []
+
+
+@pytest.mark.parametrize("method", ["custom_class", "dspark", "longspark"])
+def test_longspark_does_not_enable_v2_for_custom_proposers(method):
+    config = VllmConfig()
+    config.speculative_config = cast(
+        SpeculativeConfig,
+        SimpleNamespace(
+            method=method,
+            parallel_drafting=method != "custom_class",
+            enable_adaptive_verification=False,
+        ),
+    )
+    v2_unsupported = config._get_v2_model_runner_unsupported_features()
+    v1_unsupported = config._get_v1_model_runner_unsupported_features()
+    if method == "custom_class":
+        assert v2_unsupported == ["speculative method 'custom_class'"]
+        assert v1_unsupported == []
+    else:
+        assert v2_unsupported == []
+        assert v1_unsupported == [f"{method} speculative decoding"]
 
 
 @pytest.mark.parametrize("use_heterogeneous_vocab", [False, True])
@@ -2140,6 +2163,7 @@ def test_draft_parallel_config_preserves_ep_without_model(
         pytest.param("eagle3", True, 7, id="p-eagle"),
         pytest.param("dflash", True, 8, id="dflash"),
         pytest.param("dspark", True, 7, id="dspark"),
+        pytest.param("longspark", True, 7, id="longspark"),
         pytest.param("mtp", False, 0, id="mtp"),
         pytest.param("ngram", False, 0, id="ngram"),
         pytest.param("draft_model", False, 1, id="draft-model"),

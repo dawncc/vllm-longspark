@@ -515,6 +515,27 @@ steps:
       - vllm/model_executor/kernels/linear/
       - vllm/platforms/rocm.py
 
+- label: ":nvidia: (H200 MIG 35GB) Spec Decode LongSpark"
+  key: spec-decode-longspark
+  device: h200_35gb
+  timeout_in_minutes: 40
+  source_file_dependencies:
+    - vllm/config/longspark.py
+    - vllm/config/speculative.py
+    - vllm/config/vllm.py
+    - vllm/sampling_params.py
+    - vllm/model_executor/models/longspark.py
+    - vllm/model_executor/models/registry.py
+    - vllm/transformers_utils/
+    - vllm/v1/worker/gpu/model_runner.py
+    - vllm/v1/worker/gpu/spec_decode/
+    - tests/v1/e2e/spec_decode/longspark/
+    - tests/config/test_longspark.py
+    - tests/v1/spec_decode/test_longspark_model.py
+    - tests/v1/spec_decode/test_longspark_state.py
+  commands:
+    - pytest -v -s v1/e2e/spec_decode/longspark/
+
 - label: ":nvidia: (H200 MIG 35GB) Spec Decode AL DSpark Nightly"
   key: spec-decode-dspark-nightly
   timeout_in_minutes: 60

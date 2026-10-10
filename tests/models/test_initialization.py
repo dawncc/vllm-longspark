@@ -174,6 +174,12 @@ def can_initialize(
                 f"capability {capability.major}.{capability.minor}"
             )
 
+    if model_arch in ("DraftFreeKVModel", "LongSparkDraftModel"):
+        from vllm.platforms import current_platform
+
+        if not current_platform.is_cuda():
+            pytest.skip("LongSpark currently requires CUDA")
+
     if model_arch == "DeepseekV4ForConditionalGeneration":
         from vllm.platforms import current_platform
 
@@ -219,7 +225,7 @@ def can_initialize(
             speculative_config={
                 "model": model_info.speculative_model,
                 "method": model_info.speculative_method,
-                "num_speculative_tokens": 1,
+                "num_speculative_tokens": model_info.num_speculative_tokens,
             }
             if model_info.speculative_model
             else None,

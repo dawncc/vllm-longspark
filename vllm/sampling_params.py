@@ -1186,6 +1186,11 @@ class SamplingParams(
         if speculative_config is None:
             return
 
+        if speculative_config.method == "longspark":
+            from vllm.config.longspark import validate_longspark_sampling_params
+
+            validate_longspark_sampling_params(self)
+
         # Some sampling parameters are not yet compatible with spec decoding.
         if self.min_p > _SAMPLING_EPS or self.logit_bias:
             raise VLLMValidationError(

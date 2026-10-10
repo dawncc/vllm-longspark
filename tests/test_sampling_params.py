@@ -56,6 +56,40 @@ def test_non_diffusion_models_unaffected():
     params.verify(MockModelConfig(), None, None, None)
 
 
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"temperature": 0.7},
+        {"presence_penalty": 0.5},
+        {"frequency_penalty": 0.5},
+        {"repetition_penalty": 1.1},
+        {"allowed_token_ids": [1, 2]},
+        {"bad_words": ["foo"]},
+        {"thinking_token_budget": 0},
+    ],
+)
+def test_longspark_rejects_unsupported_requests_at_admission(kwargs):
+    """Unsupported requests fail before a worker can enqueue or assert on them."""
+    fields = {"temperature": 0.0, **kwargs}
+    params = SamplingParams(**fields)
+    with pytest.raises(VLLMValidationError, match="LongSpark"):
+        params.verify(
+            MockModelConfig(), SimpleNamespace(method="longspark"), None, None
+        )
+
+
+@pytest.mark.parametrize("method", [None, "ngram", "custom_class", "dspark"])
+def test_longspark_restrictions_do_not_change_other_methods(method):
+    config = SimpleNamespace(method=method) if method else None
+    params = SamplingParams(temperature=0.7, presence_penalty=0.5)
+    params.verify(MockModelConfig(), config, None, None)
+
+
+def test_longspark_accepts_greedy_generation_with_streaming_and_stop_options():
+    params = SamplingParams(temperature=0.0, max_tokens=32, stop_token_ids=[1])
+    params.verify(MockModelConfig(), SimpleNamespace(method="longspark"), None, None)
+
+
 def test_verify_leaves_logits_processors_to_admission():
     """verify() is runner-agnostic; LP validation lives in the admission
     layer, so an unimportable FQCN must not fail verify()."""

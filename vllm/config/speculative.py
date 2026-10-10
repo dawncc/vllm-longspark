@@ -77,6 +77,7 @@ SpeculativeMethod = Literal[
     "draft_model",
     "suffix",
     "custom_class",
+    "longspark",
     EagleModelTypes,
     NgramGPUTypes,
     DSparkModelTypes,
@@ -628,6 +629,7 @@ class SpeculativeConfig:
             "extract_hidden_states",
             "dflash",
             "dspark",
+            "longspark",
         )
         factors.append(uses_aux_hidden_states)
         if self.method == "dspark":
@@ -1120,6 +1122,12 @@ class SpeculativeConfig:
         # can not be detected, it will be considered as the "draft_model" by
         # default.
 
+        if self.method == "longspark":
+            if self.model is None:
+                raise ValueError("method='longspark' requires a draft checkpoint.")
+            if self.num_speculative_tokens is None:
+                self.num_speculative_tokens = 7
+
         # infer method from user args
         if self.method is None and SpeculativeConfig._is_custom_proposer_path(
             self.model
@@ -1305,6 +1313,14 @@ class SpeculativeConfig:
                     config_format=self.target_model_config.config_format,
                 )
 
+                if (
+                    self.draft_model_config.hf_config.model_type == "draftfreekv"
+                    and self.method != "longspark"
+                ):
+                    raise ValueError(
+                        "LongSpark checkpoints require method='longspark'."
+                    )
+
                 # Old-format Medusa checkpoints (e.g. FasterDecoding/medusa-*)
                 # omit vocab_size in config.json, so MedusaConfig falls back to
                 # its default (32001). Align with the target model's vocab size
@@ -1317,7 +1333,7 @@ class SpeculativeConfig:
                         draft_hf.truncated_vocab_size = target_vocab
 
                 # Automatically detect the method
-                if self.method in ("eagle", "eagle3", "dflash", "dspark"):
+                if self.method in ("eagle", "eagle3", "dflash", "dspark", "longspark"):
                     pass
                 # examples:
                 # yuhuili/EAGLE-LLaMA3-Instruct-8B
@@ -1458,7 +1474,7 @@ class SpeculativeConfig:
                     ):
                         hf.dspark_target_layer_ids = hf.target_layer_ids
 
-                if self.method in ("dflash", "dspark"):
+                if self.method in ("dflash", "dspark", "longspark"):
                     self.parallel_drafting = True
 
                 if self.num_speculative_tokens is not None and hasattr(
@@ -1563,6 +1579,11 @@ class SpeculativeConfig:
                         draft_model_config=self.draft_model_config,
                     )
                 )
+
+        if self.method == "longspark":
+            from vllm.config.longspark import validate_longspark_speculative_config
+
+            validate_longspark_speculative_config(self)
 
         if self.index_share_for_mtp_iteration is not None:
             if self.method != "mtp" or self.draft_model_config is None:
@@ -1891,6 +1912,7 @@ class SpeculativeConfig:
         P-EAGLE              eagle3        Yes      K - 1
         DFlash               dflash        Yes      K
         DSpark               dspark        Yes      K - 1
+        LongSpark            longspark     Yes      K - 1
         MTP                  mtp           No       0
         N-gram               ngram         No       0
         Draft model          draft_model   No       1
@@ -1938,7 +1960,14 @@ class SpeculativeConfig:
         # NOTE: This method is usually a stand-in for "speculative decoding using
         # target model hidden states"
         # TODO(ben): Refactor this so the naming is clearer
-        return self.method in ("eagle", "eagle3", "mtp", "dflash", "dspark")
+        return self.method in (
+            "eagle",
+            "eagle3",
+            "mtp",
+            "dflash",
+            "dspark",
+            "longspark",
+        )
 
     def use_eagle_block_drop(self) -> bool:
         """Whether volatile trailing cache blocks should be discarded."""

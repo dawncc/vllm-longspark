@@ -1597,10 +1597,11 @@ class VllmConfig:
                     and self.speculative_config.method != "draft_model"
                     and self.speculative_config.method != "dspark"
                     and self.speculative_config.method != "dflash"
+                    and self.speculative_config.method != "longspark"
                 ):
                     raise ValueError(
                         "Currently, async scheduling is only supported "
-                        "with EAGLE/MTP/Draft Model/NGram GPU/DSpark/DFlash "
+                        "with EAGLE/MTP/Draft Model/NGram GPU/DSpark/DFlash/LongSpark "
                         "kind of speculative decoding"
                     )
                 if self.speculative_config.disable_padded_drafter_batch:
@@ -1631,6 +1632,7 @@ class VllmConfig:
                 and self.speculative_config.method != "draft_model"
                 and self.speculative_config.method != "dspark"
                 and self.speculative_config.method != "dflash"
+                and self.speculative_config.method != "longspark"
             ):
                 logger.warning_once(
                     "Async scheduling not supported with %s-based "
@@ -2054,6 +2056,10 @@ class VllmConfig:
         self._validate_profiler_config()
         self._validate_batch_sharded_sampling()
         self._validate_adaptive_verification()
+        if self.speculative_config and self.speculative_config.method == "longspark":
+            from vllm.config.longspark import validate_longspark_config
+
+            validate_longspark_config(self)
 
         # Re-compute compile ranges after platform-specific config updates
         # (e.g., XPU may lower max_num_batched_tokens when MLA is enabled)
@@ -2989,11 +2995,10 @@ class VllmConfig:
                 unsupported.append(f"speculative method '{speculative_config.method}'")
 
             # V2 EagleSpeculator does not support parallel_drafting (for P-Eagle).
-            # DFlash and DSpark use parallel drafting natively in V2 via their
-            # own speculators.
+            # DFlash, DSpark, and LongSpark use their own parallel speculators.
             if (
                 speculative_config.parallel_drafting
-                and speculative_config.method not in ("dflash", "dspark")
+                and speculative_config.method not in ("dflash", "dspark", "longspark")
             ):
                 unsupported.append("parallel drafting for EAGLE speculative decoding")
 
@@ -3028,10 +3033,12 @@ class VllmConfig:
         ):
             unsupported.append("pipeline parallelism with async scheduling")
 
-        # DSpark is implemented only by the V2 GPU model runner.
+        # These drafters are implemented only by the V2 GPU model runner.
         if self.speculative_config:
-            if self.speculative_config.method == "dspark":
-                unsupported.append("dspark speculative decoding")
+            if self.speculative_config.method in ("dspark", "longspark"):
+                unsupported.append(
+                    f"{self.speculative_config.method} speculative decoding"
+                )
             if self.speculative_config.enable_adaptive_verification:
                 unsupported.append("adaptive draft verification")
 
